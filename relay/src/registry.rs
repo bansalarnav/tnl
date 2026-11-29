@@ -21,7 +21,7 @@ use tnl_core::{
 use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
-    sync::{Notify, watch},
+    sync::{Notify, Semaphore, watch},
     time::{Instant, timeout_at},
 };
 use tracing::debug;
@@ -31,6 +31,12 @@ use crate::ClientId;
 /// Excess idle data transports above [`DEFAULT_DATA_TRANSPORTS`] that stay
 /// unused for this long are closed so post-burst idle pools shrink back to 8.
 const IDLE_SHRINK_AGE: Duration = Duration::from_secs(15);
+
+/// Maximum simultaneous bulk transfers per direction (`node → visitor` and
+/// `visitor → node`) for a single tunnel. Small/interactive responses below the
+/// bulk headstart bypass this completely; pacing large concurrent bursts to 16
+/// active TCP senders avoids 64-flow synchronized tail-drop on WAN bottlenecks.
+const MAX_CONCURRENT_BULK_PER_DIRECTION: usize = 16;
 
 pub(crate) trait Io: AsyncRead + AsyncWrite + Send + Unpin + Any {}
 
@@ -75,6 +81,22 @@ struct State {
     tunnels: HashMap<TunnelId, Tunnel>,
 }
 
+/// Per-direction bulk transfer concurrency limiters for one tunnel.
+#[derive(Clone)]
+pub(crate) struct BulkLimiters {
+    pub visitor_to_node: Arc<Semaphore>,
+    pub node_to_visitor: Arc<Semaphore>,
+}
+
+impl Default for BulkLimiters {
+    fn default() -> Self {
+        Self {
+            visitor_to_node: Arc::new(Semaphore::new(MAX_CONCURRENT_BULK_PER_DIRECTION)),
+            node_to_visitor: Arc::new(Semaphore::new(MAX_CONCURRENT_BULK_PER_DIRECTION)),
+        }
+    }
+}
+
 struct Tunnel {
     owner: ClientId,
     transport_key: TransportKey,
@@ -92,6 +114,7 @@ struct Tunnel {
     /// Set once the node has supplied a data transport. From then on, visitors
     /// briefly wait for one instead of falling back to a session stream.
     prefers_transports: bool,
+    bulk_limiters: BulkLimiters,
 }
 
 impl Registry {
@@ -143,6 +166,7 @@ impl Registry {
                 demand_notify: Arc::clone(&demand_notify),
                 idle_trim_scheduled: false,
                 prefers_transports: false,
+                bulk_limiters: BulkLimiters::default(),
             });
         if tunnel.owner != owner || tunnel.sessions.len() >= MAX_CONTROL_SESSIONS {
             return Err(RegisterError::AlreadyRegistered);
@@ -235,6 +259,14 @@ impl Registry {
             .tunnels
             .get(tunnel_id)
             .is_some_and(|tunnel| tunnel.prefers_transports)
+    }
+
+    /// Returns the per-direction bulk transfer limiters for `tunnel_id`.
+    pub fn bulk_limiters(&self, tunnel_id: &TunnelId) -> Option<BulkLimiters> {
+        self.state()
+            .tunnels
+            .get(tunnel_id)
+            .map(|tunnel| tunnel.bulk_limiters.clone())
     }
 
     fn take_transport(&self, tunnel_id: &TunnelId) -> Option<DataTransport> {
