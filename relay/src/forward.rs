@@ -19,9 +19,9 @@ use tokio::{
 use crate::{registry::Registry, tls::PrefixedHello};
 
 const OPEN_STREAM_TIMEOUT: Duration = Duration::from_secs(10);
-/// How long a visitor waits for a busy tunnel to free a data transport before
-/// falling back to a session stream.
-const TRANSPORT_WAIT: Duration = Duration::from_millis(250);
+/// How long a visitor waits for a busy tunnel to free or open a data transport
+/// before falling back to a session stream.
+const TRANSPORT_WAIT: Duration = Duration::from_millis(400);
 const BUFFER_SIZE: usize = 64 * 1024;
 const MAX_POOLED_BUFFERS: usize = 128;
 
