@@ -20,6 +20,11 @@ const TCP_KEEPALIVE_RETRIES: u32 = 3;
 #[cfg(any(target_os = "linux", test))]
 const MIN_RECYCLABLE_SSTHRESH: u32 = 384;
 
+/// Target soft `RLIMIT_NOFILE` limit when raising file descriptor headroom on
+/// Unix platforms (clamped to the process hard limit).
+#[cfg(unix)]
+const TARGET_NOFILE_LIMIT: u64 = 524_288;
+
 fn keepalive_params() -> TcpKeepalive {
     TcpKeepalive::new()
         .with_time(TCP_KEEPALIVE_IDLE)
@@ -84,6 +89,36 @@ pub fn is_tcp_congestion_scarred(stream: &TcpStream) -> bool {
 #[cfg(not(target_os = "linux"))]
 pub fn is_tcp_congestion_scarred(_stream: &TcpStream) -> bool {
     false
+}
+
+/// Raises the process soft `RLIMIT_NOFILE` limit up to `min(hard, 524_288)` on
+/// Unix so high-concurrency bursts do not hit a low default (e.g. 1024).
+///
+/// Returns `Some((previous, current))` when the soft limit was increased.
+#[cfg(unix)]
+pub fn raise_nofile_limit() -> Option<(u64, u64)> {
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut limit) } != 0 {
+        return None;
+    }
+    let previous = limit.rlim_cur;
+    let target = limit.rlim_max.min(TARGET_NOFILE_LIMIT);
+    if target <= previous {
+        return None;
+    }
+    limit.rlim_cur = target;
+    if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &raw const limit) } != 0 {
+        return None;
+    }
+    Some((previous, target))
+}
+
+#[cfg(not(unix))]
+pub fn raise_nofile_limit() -> Option<(u64, u64)> {
+    None
 }
 
 /// Returns whether `error` or any of its sources is an ordinary disconnect or

@@ -16,7 +16,7 @@ use muxado::{
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 const APPLICATION_STREAM_TYPE: StreamType = StreamType::clamp(0);
-const MAX_CONCURRENT_STREAMS: usize = 512;
+const MAX_CONCURRENT_STREAMS: usize = 2048;
 const STREAM_WINDOW_SIZE: usize = 4 * 1024 * 1024;
 const STREAM_HEADER_MAGIC: &[u8; 4] = b"TNL\x01";
 
@@ -90,6 +90,7 @@ impl Session {
         let (open, accept) = Typed::new(
             builder
                 .window_size(STREAM_WINDOW_SIZE)
+                .accept_queue_size(MAX_CONCURRENT_STREAMS)
                 .stream_limit(MAX_CONCURRENT_STREAMS)
                 .start(),
         )
@@ -391,5 +392,51 @@ mod tests {
             Session::client(left, config).await,
             Err(SessionError::InvalidHeartbeatConfig)
         ));
+    }
+
+    #[tokio::test]
+    async fn burst_opening_more_than_64_streams_does_not_deadlock() {
+        use tokio::time::timeout;
+
+        const BURST: usize = 256;
+        let (left, right) = duplex(512 * 1024);
+        let config = SessionConfig::default().without_heartbeat();
+        let (client, server) = tokio::join!(
+            Session::client(left, config),
+            Session::server(right, config)
+        );
+        let (mut client, server) = (client.unwrap(), server.unwrap());
+
+        let opener = server.opener();
+        let open_all = tokio::spawn(async move {
+            let mut futs = Vec::with_capacity(BURST);
+            for i in 0..BURST {
+                let opener = opener.clone();
+                futs.push(tokio::spawn(async move {
+                    let mut s = opener.open(&format!("s-{i}")).await.unwrap();
+                    s.write_all(b"ok").await.unwrap();
+                    s.shutdown().await.unwrap();
+                }));
+            }
+            for f in futs {
+                f.await.unwrap();
+            }
+        });
+
+        let accept_all = async {
+            for _ in 0..BURST {
+                let mut stream = client.accept().await.unwrap();
+                let mut buf = [0_u8; 2];
+                stream.read_exact(&mut buf).await.unwrap();
+                assert_eq!(&buf, b"ok");
+            }
+        };
+
+        timeout(Duration::from_secs(5), async {
+            accept_all.await;
+            open_all.await.unwrap();
+        })
+        .await
+        .expect("burst stream opening must not deadlock accept queue");
     }
 }

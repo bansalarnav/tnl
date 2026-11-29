@@ -11,6 +11,7 @@ use url::Url;
 use crate::config;
 
 pub async fn run(port: u16, name: Option<String>) -> Result<()> {
+    let _ = tnl_node::tnl_core::net::raise_nofile_limit();
     if port == 0 {
         bail!("port must be between 1 and 65535");
     }

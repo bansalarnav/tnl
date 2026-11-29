@@ -17,13 +17,16 @@ use rustls::{
 };
 use rustls_acme::{AcmeConfig, caches::DirCache};
 use tnl_relay::{Authenticator, ClientId, Relay, RelayConfig};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpSocket};
 use tokio_stream::StreamExt;
 use tracing::{info, warn};
 
 use crate::config::{self, Config};
 
 pub async fn run() -> Result<()> {
+    if let Some((previous, current)) = tnl_relay::tnl_core::net::raise_nofile_limit() {
+        info!("Raised open file limit from {previous} to {current}");
+    }
     let config_path = Config::path()?;
     if !config_path.exists() {
         bail!("Run setup first");
@@ -52,12 +55,25 @@ pub async fn run() -> Result<()> {
 
     let relay = Relay::new(relay_config, ConfigAuthenticator::new(config_path));
     let address = SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.listen_port));
-    let listener = TcpListener::bind(address)
-        .await
+    let listener = bind_listener(address)
         .with_context(|| format!("could not listen on {address}"))?;
     info!("Server listening on {address}");
     relay.serve(listener).await?;
     Ok(())
+}
+
+/// Binds a TCP listener with a large accept backlog so high-concurrency bursts
+/// (hundreds of visitors plus elastic data-transport waves) do not overflow
+/// `std::net::TcpListener::bind`'s hardcoded 128-slot listen queue.
+fn bind_listener(address: SocketAddr) -> std::io::Result<TcpListener> {
+    const LISTEN_BACKLOG: u32 = 4096;
+    let socket = match address {
+        SocketAddr::V4(_) => TcpSocket::new_v4()?,
+        SocketAddr::V6(_) => TcpSocket::new_v6()?,
+    };
+    socket.set_reuseaddr(true)?;
+    socket.bind(address)?;
+    socket.listen(LISTEN_BACKLOG)
 }
 
 fn acme_cache_directory(config_path: &Path) -> Result<PathBuf> {
