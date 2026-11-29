@@ -1,6 +1,7 @@
 //! Registered tunnels, their control sessions, and their idle data transports.
 
 use std::{
+    any::Any,
     collections::{HashMap, VecDeque},
     error::Error,
     fmt,
@@ -11,6 +12,7 @@ use std::{
 use tnl_core::{
     Opener, Session, SessionConfig, SessionError, Stream, TunnelId,
     data_transport::TransportKey,
+    net,
     protocol::{
         DEFAULT_DATA_TRANSPORTS, DEMAND_TAG, MAX_CONTROL_SESSIONS, MAX_DATA_TRANSPORTS,
         MAX_IDLE_RETAINED_TRANSPORTS,
@@ -18,6 +20,7 @@ use tnl_core::{
 };
 use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
+    net::TcpStream,
     sync::{Notify, watch},
     time::{Instant, timeout_at},
 };
@@ -29,9 +32,9 @@ use crate::ClientId;
 /// unused for this long are closed so post-burst idle pools shrink back to 8.
 const IDLE_SHRINK_AGE: Duration = Duration::from_secs(15);
 
-pub(crate) trait Io: AsyncRead + AsyncWrite + Send + Unpin {}
+pub(crate) trait Io: AsyncRead + AsyncWrite + Send + Unpin + Any {}
 
-impl<T> Io for T where T: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T> Io for T where T: AsyncRead + AsyncWrite + Send + Unpin + Any {}
 
 /// A raw connection to a node that carries one visitor at a time, paired with
 /// the sideband stream that marks where each visitor's bytes end.
@@ -40,6 +43,16 @@ pub(crate) struct DataTransport {
     pub sideband: Stream,
     generation: u64,
     recycled_at: Instant,
+}
+
+impl DataTransport {
+    /// Returns whether an underlying transport I/O object is a TCP socket with
+    /// a scarred congestion state (`tcpi_snd_ssthresh` clamped by burst loss).
+    pub(crate) fn is_io_congestion_scarred(io: &dyn Io) -> bool {
+        (io as &dyn Any)
+            .downcast_ref::<TcpStream>()
+            .is_some_and(net::is_tcp_congestion_scarred)
+    }
 }
 
 /// Credentials a node must prove to attach data transports to a tunnel.

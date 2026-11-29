@@ -16,9 +16,16 @@ use tokio::{
     time::timeout,
 };
 
-use crate::{registry::Registry, tls::PrefixedHello};
+use crate::{
+    registry::{DataTransport, Registry},
+    tls::PrefixedHello,
+};
 
 const OPEN_STREAM_TIMEOUT: Duration = Duration::from_secs(10);
+/// Upper bound on the 1-byte sideband reuse/retire handshake after both
+/// payload directions have finished, preventing a half-closed muxado stream
+/// from ever pinning a visitor or transport FD indefinitely.
+const SIDEBAND_FINISH_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a visitor waits for a busy tunnel to free or open a data transport
 /// before falling back to a session stream.
 const TRANSPORT_WAIT: Duration = Duration::from_millis(400);
@@ -96,8 +103,16 @@ where
             .await
             .context("tunnel forwarding failed")?;
         node.shutdown().await?;
-        node.finish().await?;
-        registry.recycle_transport(tunnel_id, transport);
+        // Exchange reuse/retire handshake cleanly on the sideband stream so
+        // neither peer drops the muxado stream while an ACK byte is in flight.
+        let keep = !DataTransport::is_io_congestion_scarred(&***node.inner());
+        let reuse = matches!(
+            timeout(SIDEBAND_FINISH_TIMEOUT, node.finish_or_retire(keep)).await,
+            Ok(Ok(true))
+        );
+        if reuse {
+            registry.recycle_transport(tunnel_id, transport);
+        }
         return Ok(());
     }
 

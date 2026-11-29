@@ -8,6 +8,11 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 const SIDEBAND_COUNT_LENGTH: usize = size_of::<u64>();
 const SIDEBAND_ACK: u8 = 0xa5;
+/// Sent instead of [`SIDEBAND_ACK`] when a peer wants to retire a transport
+/// cleanly after the current visitor finishes (e.g. congestion scarring).
+/// Older peers reject any byte other than `SIDEBAND_ACK` and drop the
+/// transport immediately without leaving a half-closed muxado stream behind.
+const SIDEBAND_RETIRE: u8 = 0x5a;
 
 /// One visitor byte stream over a reusable data transport, with its end
 /// signalled over a separate sideband stream.
@@ -57,6 +62,11 @@ impl<S, C> SidebandStream<S, C> {
         }
     }
 
+    /// Returns a shared reference to the underlying data stream.
+    pub fn inner(&self) -> &S {
+        &self.inner
+    }
+
     /// Returns whether the incoming direction has reached its sideband boundary.
     pub fn is_read_finished(&self) -> bool {
         self.read_finished
@@ -72,6 +82,27 @@ impl<S, C> SidebandStream<S, C> {
     where
         C: AsyncRead + AsyncWrite + Unpin,
     {
+        if self.finish_or_retire(true).await? {
+            Ok(())
+        } else {
+            Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "peer retired data transport",
+            ))
+        }
+    }
+
+    /// Completes the boundary handshake, signalling whether this peer wishes to
+    /// keep (`reuse = true`) or retire (`reuse = false`) the transport.
+    ///
+    /// Returns `Ok(true)` only when both peers agree to reuse the transport,
+    /// and `Ok(false)` when either peer requested retirement. Exchanging a byte
+    /// in both directions ensures neither peer drops the multiplexed sideband
+    /// stream while an acknowledgement byte is still in flight.
+    pub async fn finish_or_retire(&mut self, reuse: bool) -> io::Result<bool>
+    where
+        C: AsyncRead + AsyncWrite + Unpin,
+    {
         if !self.is_finished() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -81,16 +112,17 @@ impl<S, C> SidebandStream<S, C> {
         // The payload and byte count use different TCP connections. Do not let
         // either peer reuse the payload connection until both boundaries have
         // arrived and been consumed.
-        self.sideband.write_all(&[SIDEBAND_ACK]).await?;
+        let byte = if reuse { SIDEBAND_ACK } else { SIDEBAND_RETIRE };
+        self.sideband.write_all(&[byte]).await?;
         self.sideband.flush().await?;
-        let acknowledgement = self.sideband.read_u8().await?;
-        if acknowledgement != SIDEBAND_ACK {
-            return Err(io::Error::new(
+        match self.sideband.read_u8().await? {
+            SIDEBAND_ACK => Ok(reuse),
+            SIDEBAND_RETIRE => Ok(false),
+            _ => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "invalid sideband transport acknowledgement",
-            ));
+            )),
         }
-        Ok(())
     }
 
     fn poll_sideband_limit(&mut self, context: &mut Context<'_>) -> Poll<io::Result<u64>>
@@ -435,5 +467,60 @@ mod tests {
         assert_eq!(got, b"final-response");
         assert!(reader.is_read_finished());
         sender.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn finish_or_retire_exchanges_cleanly_over_muxado_session() {
+        use std::time::Duration;
+        use tokio::time::timeout;
+
+        use crate::{Session, SessionConfig};
+
+        let (left_ctrl, right_ctrl) = tokio::io::duplex(256 * 1024);
+        let config = SessionConfig::default().without_heartbeat();
+        let (client, server) = tokio::join!(
+            Session::client(left_ctrl, config),
+            Session::server(right_ctrl, config)
+        );
+        let (mut client, server) = (client.unwrap(), server.unwrap());
+
+        for _ in 0..32 {
+            let (mut left_data, mut right_data) = tokio::io::duplex(4096);
+            let (mut left_sb, mut right_sb) = tokio::join!(
+                async { server.open("sb").await.unwrap() },
+                async { client.accept().await.unwrap() }
+            );
+
+            let relay_side = tokio::spawn(async move {
+                let mut stream = SidebandStream::new(&mut left_data, &mut left_sb);
+                stream.write_all(b"req").await.unwrap();
+                stream.shutdown().await.unwrap();
+                let mut got = Vec::new();
+                stream.read_to_end(&mut got).await.unwrap();
+                assert_eq!(got, b"resp");
+                let reuse = timeout(Duration::from_secs(2), stream.finish_or_retire(true))
+                    .await
+                    .expect("relay finish_or_retire must not hang")
+                    .unwrap();
+                assert!(!reuse);
+            });
+
+            let node_side = tokio::spawn(async move {
+                let mut stream = SidebandStream::new(&mut right_data, &mut right_sb);
+                let mut got = Vec::new();
+                stream.read_to_end(&mut got).await.unwrap();
+                assert_eq!(got, b"req");
+                stream.write_all(b"resp").await.unwrap();
+                stream.shutdown().await.unwrap();
+                let reuse = timeout(Duration::from_secs(2), stream.finish_or_retire(false))
+                    .await
+                    .expect("node finish_or_retire must not hang")
+                    .unwrap();
+                assert!(!reuse);
+            });
+
+            relay_side.await.unwrap();
+            node_side.await.unwrap();
+        }
     }
 }

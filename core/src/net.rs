@@ -9,6 +9,17 @@ const TCP_KEEPALIVE_IDLE: Duration = Duration::from_secs(30);
 const TCP_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
 const TCP_KEEPALIVE_RETRIES: u32 = 3;
 
+/// Minimum CUBIC/Reno `tcpi_snd_ssthresh` (in MSS segments) considered healthy
+/// enough to recycle a data transport onto the front of the LIFO pool.
+///
+/// Unscarred Linux sockets report `0x7fffffff` (`i32::MAX`) until their first
+/// loss event. During high-concurrency WAN bursts, competing flows can crush
+/// `ssthresh` down to ~10–150 segments; recycling such sockets causes later
+/// single-stream transfers to exit slow start prematurely and crawl in
+/// congestion avoidance for tens of seconds.
+#[cfg(any(target_os = "linux", test))]
+const MIN_RECYCLABLE_SSTHRESH: u32 = 384;
+
 fn keepalive_params() -> TcpKeepalive {
     TcpKeepalive::new()
         .with_time(TCP_KEEPALIVE_IDLE)
@@ -37,6 +48,42 @@ pub fn configure_tcp_stream(stream: &TcpStream) -> io::Result<()> {
 /// Enables TCP keepalive on `stream`.
 pub fn configure_tcp_keepalive(stream: &TcpStream) -> io::Result<()> {
     SockRef::from(stream).set_tcp_keepalive(&keepalive_params())
+}
+
+#[cfg(any(target_os = "linux", test))]
+#[inline]
+fn ssthresh_is_scarred(snd_ssthresh: u32) -> bool {
+    snd_ssthresh > 0 && snd_ssthresh < MIN_RECYCLABLE_SSTHRESH
+}
+
+/// Returns whether the kernel TCP congestion state on `stream` has been
+/// scarred by packet loss (a low `tcpi_snd_ssthresh`) such that recycling it
+/// into the LIFO idle pool would throttle subsequent visitors.
+#[cfg(target_os = "linux")]
+pub fn is_tcp_congestion_scarred(stream: &TcpStream) -> bool {
+    use std::{mem, os::fd::AsRawFd};
+
+    let mut info: libc::tcp_info = unsafe { mem::zeroed() };
+    let mut len = mem::size_of::<libc::tcp_info>() as libc::socklen_t;
+    let rc = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::IPPROTO_TCP,
+            libc::TCP_INFO,
+            (&raw mut info).cast(),
+            &raw mut len,
+        )
+    };
+    if rc != 0 || (len as usize) < mem::offset_of!(libc::tcp_info, tcpi_snd_ssthresh) + 4 {
+        return false;
+    }
+    ssthresh_is_scarred(info.tcpi_snd_ssthresh)
+}
+
+/// Non-Linux fallback: always allow recycling.
+#[cfg(not(target_os = "linux"))]
+pub fn is_tcp_congestion_scarred(_stream: &TcpStream) -> bool {
+    false
 }
 
 /// Returns whether `error` or any of its sources is an ordinary disconnect or
@@ -74,4 +121,31 @@ fn is_routine_cause(cause: &(dyn Error + 'static)) -> bool {
                 | rustls::Error::NoApplicationProtocol
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_ssthresh_scarring() {
+        assert!(!ssthresh_is_scarred(0));
+        assert!(!ssthresh_is_scarred(i32::MAX as u32));
+        assert!(!ssthresh_is_scarred(MIN_RECYCLABLE_SSTHRESH));
+        assert!(!ssthresh_is_scarred(1024));
+        assert!(ssthresh_is_scarred(11));
+        assert!(ssthresh_is_scarred(63));
+        assert!(ssthresh_is_scarred(MIN_RECYCLABLE_SSTHRESH - 1));
+    }
+
+    #[tokio::test]
+    async fn fresh_loopback_socket_is_not_congestion_scarred() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (client, server) = tokio::join!(TcpStream::connect(addr), listener.accept());
+        let client = client.unwrap();
+        let (server, _) = server.unwrap();
+        assert!(!is_tcp_congestion_scarred(&client));
+        assert!(!is_tcp_congestion_scarred(&server));
+    }
 }

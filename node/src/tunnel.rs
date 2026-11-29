@@ -23,7 +23,7 @@ use tokio::{
     net::TcpStream,
     sync::{Notify, OwnedSemaphorePermit, Semaphore, oneshot},
     task::JoinSet,
-    time::Instant,
+    time::{Instant, timeout},
 };
 use tracing::{info, warn};
 use url::Url;
@@ -39,6 +39,7 @@ const RECONNECT_MAX_DELAY: Duration = Duration::from_secs(30);
 const RECONNECT_RESET_AFTER: Duration = Duration::from_secs(60);
 const RECONNECT_JITTER_MAX: Duration = Duration::from_millis(250);
 const TRANSPORT_RETRY_DELAY: Duration = Duration::from_secs(1);
+const SIDEBAND_FINISH_TIMEOUT: Duration = Duration::from_secs(5);
 const INITIAL_READ_BUF_SIZE: usize = 2048;
 
 /// A tunnel registered with a relay.
@@ -498,7 +499,16 @@ async fn serve_visitors<H: Handler>(
             drain_to_eof(&mut visitor).await?;
         }
         visitor.shutdown().await?;
-        visitor.finish().await?;
+        let keep = !net::is_tcp_congestion_scarred(visitor.inner().inner);
+        let reuse = timeout(SIDEBAND_FINISH_TIMEOUT, visitor.finish_or_retire(keep))
+            .await
+            .context("timed out finishing data transport boundary handshake")??;
+        if !reuse {
+            // Retire congestion-scarred (or relay-retired) transports cleanly
+            // after exchanging the 1-byte retire signal so the relay never
+            // blocks waiting on a half-closed muxado sideband stream.
+            return Ok(());
+        }
     }
 }
 
