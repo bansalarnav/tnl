@@ -17,7 +17,7 @@ use tokio_rustls::{StartHandshake, server::TlsStream};
 const HANDSHAKE_RECORD: u8 = 22;
 const MAX_CLIENT_HELLO_LENGTH: usize = 64 * 1024;
 const ACTIVATION_LEN: usize = ACTIVATION_MARKER.len();
-const INLINE_HELLO_CAPACITY: usize = 1536;
+const INLINE_HELLO_CAPACITY: usize = 2560;
 const MAX_DATA_PREFACE_INLINE: usize = 512;
 
 #[allow(clippy::large_enum_variant)]

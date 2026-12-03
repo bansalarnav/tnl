@@ -9,7 +9,7 @@ use std::{
 
 use rustls::{
     CipherSuite, ServerConfig,
-    crypto::{CryptoProvider, ring},
+    crypto::{CryptoProvider, aws_lc_rs},
 };
 use rustls_acme::{AcmeConfig, EventOk, caches::DirCache};
 use tokio::{sync::watch, task::JoinHandle};
@@ -34,9 +34,10 @@ struct Inner {
     task: JoinHandle<()>,
 }
 
-/// Prefers TLS 1.3 AES-128-GCM, which is cheapest on hardware with AES-NI.
-fn crypto_provider() -> Arc<CryptoProvider> {
-    let mut provider = ring::default_provider();
+/// Prefers hybrid post-quantum key exchange (`X25519MLKEM768`, with classical
+/// fallback) and TLS 1.3 AES-128-GCM, which is cheapest on hardware with AES-NI.
+pub(crate) fn crypto_provider() -> Arc<CryptoProvider> {
+    let mut provider = aws_lc_rs::default_provider();
     provider
         .cipher_suites
         .sort_by_key(|suite| usize::from(suite.suite() != CipherSuite::TLS13_AES_128_GCM_SHA256));

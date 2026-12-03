@@ -5,7 +5,7 @@ use std::{error::Error, fmt, net::SocketAddr, sync::Arc};
 use anyhow::{Context, Result, bail};
 use rustls::{
     ClientConfig, RootCertStore,
-    crypto::{CryptoProvider, ring},
+    crypto::{CryptoProvider, aws_lc_rs},
     pki_types::ServerName,
 };
 use tnl_core::{
@@ -73,9 +73,10 @@ impl NodeConfig {
     }
 }
 
-/// Prefers AES-128-GCM, which is cheapest on hardware with AES instructions.
+/// Prefers hybrid post-quantum key exchange (`X25519MLKEM768`, with classical
+/// fallback) and AES-128-GCM, which is cheapest on hardware with AES instructions.
 fn crypto_provider() -> Arc<CryptoProvider> {
-    let mut provider = ring::default_provider();
+    let mut provider = aws_lc_rs::default_provider();
     provider.cipher_suites.sort_by_key(|suite| {
         usize::from(suite.suite() != rustls::CipherSuite::TLS13_AES_128_GCM_SHA256)
     });

@@ -40,7 +40,7 @@ const RECONNECT_RESET_AFTER: Duration = Duration::from_secs(60);
 const RECONNECT_JITTER_MAX: Duration = Duration::from_millis(250);
 const TRANSPORT_RETRY_DELAY: Duration = Duration::from_secs(1);
 const SIDEBAND_FINISH_TIMEOUT: Duration = Duration::from_secs(5);
-const INITIAL_READ_BUF_SIZE: usize = 2048;
+const INITIAL_READ_BUF_SIZE: usize = 4096;
 
 /// A tunnel registered with a relay.
 pub struct Tunnel {

@@ -1,6 +1,8 @@
-use std::{io::Write, net::IpAddr, time::Duration};
+use std::{io::Write, net::IpAddr, sync::Arc, time::Duration};
 
 use anyhow::Result;
+use rustls::crypto::aws_lc_rs;
+use ureq::tls::{TlsConfig, TlsProvider};
 
 use crate::{config::Config, local_client};
 
@@ -14,7 +16,12 @@ fn prompt(message: &str) -> Result<String> {
 }
 
 fn detect_public_ip() -> Option<IpAddr> {
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(aws_lc_rs::default_provider()))
+        .build();
     let config = ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_global(Some(Duration::from_secs(5)))
         .https_only(true)
         .build();

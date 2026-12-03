@@ -980,8 +980,8 @@ mod tests {
     use std::sync::Arc;
 
     use rustls::{
-        ClientConfig, RootCertStore, ServerConfig,
-        crypto::ring,
+        CipherSuite, ClientConfig, NamedGroup, RootCertStore, ServerConfig,
+        crypto::{CryptoProvider, aws_lc_rs},
         pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer, ServerName},
     };
     use tokio::{
@@ -1047,23 +1047,33 @@ mod tests {
         let der = generated.cert.der().clone();
         let key =
             PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(generated.key_pair.serialize_der()));
-        let provider = Arc::new(ring::default_provider());
-        let server_cfg = Arc::new(
-            ServerConfig::builder_with_provider(Arc::clone(&provider))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(vec![der.clone()], key)
-                .unwrap(),
-        );
+        let provider = crate::certificate::crypto_provider();
+        let mut server_cfg = ServerConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![der.clone()], key)
+            .unwrap();
+        server_cfg.ignore_client_order = true;
+        let server_cfg = Arc::new(server_cfg);
         let mut roots = RootCertStore::empty();
         roots.add(der).unwrap();
         let client_cfg = Arc::new(
-            ClientConfig::builder_with_provider(provider)
+            ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
                 .with_safe_default_protocol_versions()
                 .unwrap()
-                .with_root_certificates(roots)
+                .with_root_certificates(roots.clone())
                 .with_no_client_auth(),
+        );
+        let classical_client_cfg = Arc::new(
+            ClientConfig::builder_with_provider(Arc::new(CryptoProvider {
+                kx_groups: vec![aws_lc_rs::kx_group::X25519],
+                ..aws_lc_rs::default_provider()
+            }))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
         );
 
         // Local backend: full-duplex echo server (reads and writes concurrently).
@@ -1110,6 +1120,20 @@ mod tests {
                     .connect(ServerName::try_from("relay.test".to_owned()).unwrap(), tcp)
                     .await
                     .unwrap();
+                assert_eq!(
+                    tls.get_ref()
+                        .1
+                        .negotiated_key_exchange_group()
+                        .map(|kx| kx.name()),
+                    Some(NamedGroup::X25519MLKEM768),
+                );
+                assert_eq!(
+                    tls.get_ref()
+                        .1
+                        .negotiated_cipher_suite()
+                        .map(|suite| suite.suite()),
+                    Some(CipherSuite::TLS13_AES_128_GCM_SHA256),
+                );
                 let payload = vec![id.wrapping_add(1); 512 * 1024];
                 let (mut r, mut w) = tokio::io::split(tls);
                 let send_payload = payload.clone();
@@ -1126,5 +1150,24 @@ mod tests {
         for task in tasks {
             task.await.unwrap();
         }
+
+        // Classical-only clients seamlessly fall back to X25519.
+        let tcp = TcpStream::connect(tls_addr).await.unwrap();
+        let mut tls = TlsConnector::from(classical_client_cfg)
+            .connect(ServerName::try_from("relay.test".to_owned()).unwrap(), tcp)
+            .await
+            .unwrap();
+        assert_eq!(
+            tls.get_ref()
+                .1
+                .negotiated_key_exchange_group()
+                .map(|kx| kx.name()),
+            Some(NamedGroup::X25519),
+        );
+        tls.write_all(b"classical-fallback").await.unwrap();
+        tls.shutdown().await.unwrap();
+        let mut received = Vec::new();
+        tls.read_to_end(&mut received).await.unwrap();
+        assert_eq!(received, b"classical-fallback");
     }
 }
