@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="384" viewBox="0 0 760 384" role="img" aria-label="Bulk Payload Throughput (Mbps, 3-rep median — higher is better)">
+  <rect x="0.5" y="0.5" width="759" height="383" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="18" y="30" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600">Bulk Payload Throughput (Mbps, 3-rep median — higher is better)</text>
+  <text x="742" y="30" text-anchor="end" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">Raw WAN TCP ceiling: 743 Mbps · 0 errors</text>
+  <rect x="18" y="46" width="10" height="10" rx="2.5" fill="#2563eb"/>
+  <text x="34" y="55" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">tnl (Rust, E2EE)</text>
+  <rect x="142" y="46" width="10" height="10" rx="2.5" fill="#059669"/>
+  <text x="158" y="55" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">OpenTunnel (0.6.1, self-hosted)</text>
+  <rect x="346" y="46" width="10" height="10" rx="2.5" fill="#d97706"/>
+  <text x="362" y="55" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Cloudflare (HTTP/2)</text>
+  <rect x="486" y="46" width="10" height="10" rx="2.5" fill="#dc2626"/>
+  <text x="502" y="55" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Cloudflare (QUIC)</text>
+  <line x1="614" y1="51" x2="628" y2="51" stroke="#d97706" stroke-width="2" stroke-dasharray="4 2.5"/>
+  <text x="634" y="55" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Raw WAN ceiling</text>
+  <line x1="56" y1="324.0" x2="742" y2="324.0" stroke="#d0d7de" stroke-width="1"/>
+  <text x="48" y="327.5" text-anchor="end" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">0</text>
+  <line x1="56" y1="265.0" x2="742" y2="265.0" stroke="#eaeef2" stroke-width="1"/>
+  <text x="48" y="268.5" text-anchor="end" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">200</text>
+  <line x1="56" y1="206.0" x2="742" y2="206.0" stroke="#eaeef2" stroke-width="1"/>
+  <text x="48" y="209.5" text-anchor="end" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">400</text>
+  <line x1="56" y1="146.9" x2="742" y2="146.9" stroke="#eaeef2" stroke-width="1"/>
+  <text x="48" y="150.4" text-anchor="end" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">600</text>
+  <line x1="56" y1="87.9" x2="742" y2="87.9" stroke="#eaeef2" stroke-width="1"/>
+  <text x="48" y="91.4" text-anchor="end" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">800</text>
+  <line x1="56" y1="104.6" x2="742" y2="104.6" stroke="#d97706" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="742" y="99.6" text-anchor="end" fill="#d97706" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600">Raw WAN TCP ceiling (743 Mbps)</text>
+  <rect x="69.7" y="181.0" width="15.8" height="143.0" rx="2.5" fill="#2563eb"/>
+  <text x="77.6" y="176.0" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">485</text>
+  <rect x="88.0" y="211.9" width="15.8" height="112.1" rx="2.5" fill="#059669"/>
+  <rect x="106.2" y="173.9" width="15.8" height="150.1" rx="2.5" fill="#d97706"/>
+  <text x="114.1" y="168.9" text-anchor="middle" fill="#656d76" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="500">509</text>
+  <rect x="124.5" y="241.0" width="15.8" height="83.0" rx="2.5" fill="#dc2626"/>
+  <text x="105.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">64 KiB</text>
+  <text x="105.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=64</text>
+  <rect x="167.7" y="268.5" width="15.8" height="55.5" rx="2.5" fill="#2563eb"/>
+  <text x="175.6" y="263.5" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">188</text>
+  <rect x="186.0" y="274.6" width="15.8" height="49.4" rx="2.5" fill="#059669"/>
+  <rect x="204.2" y="295.8" width="15.8" height="28.2" rx="2.5" fill="#d97706"/>
+  <rect x="222.5" y="298.9" width="15.8" height="25.1" rx="2.5" fill="#dc2626"/>
+  <text x="203.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">1 MiB DL</text>
+  <text x="203.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=1</text>
+  <rect x="265.7" y="143.3" width="15.8" height="180.7" rx="2.5" fill="#2563eb"/>
+  <text x="273.6" y="138.3" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">612</text>
+  <rect x="284.0" y="207.5" width="15.8" height="116.5" rx="2.5" fill="#059669"/>
+  <rect x="302.2" y="155.7" width="15.8" height="168.3" rx="2.5" fill="#d97706"/>
+  <rect x="320.5" y="245.6" width="15.8" height="78.4" rx="2.5" fill="#dc2626"/>
+  <text x="301.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">1 MiB DL</text>
+  <text x="301.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=16</text>
+  <rect x="363.7" y="185.9" width="15.8" height="138.1" rx="2.5" fill="#2563eb"/>
+  <text x="371.6" y="180.9" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">468</text>
+  <rect x="382.0" y="208.7" width="15.8" height="115.3" rx="2.5" fill="#059669"/>
+  <rect x="400.2" y="180.2" width="15.8" height="143.8" rx="2.5" fill="#d97706"/>
+  <text x="408.1" y="175.2" text-anchor="middle" fill="#656d76" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="500">487</text>
+  <rect x="418.5" y="261.4" width="15.8" height="62.6" rx="2.5" fill="#dc2626"/>
+  <text x="399.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">1 MiB DL</text>
+  <text x="399.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=64</text>
+  <rect x="461.7" y="266.2" width="15.8" height="57.8" rx="2.5" fill="#2563eb"/>
+  <text x="469.6" y="261.2" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">196</text>
+  <rect x="480.0" y="272.1" width="15.8" height="51.9" rx="2.5" fill="#059669"/>
+  <rect x="498.2" y="305.3" width="15.8" height="18.7" rx="2.5" fill="#d97706"/>
+  <rect x="516.5" y="306.7" width="15.8" height="17.3" rx="2.5" fill="#dc2626"/>
+  <text x="497.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">1 MiB UL</text>
+  <text x="497.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=1</text>
+  <rect x="559.7" y="133.4" width="15.8" height="190.6" rx="2.5" fill="#2563eb"/>
+  <text x="567.6" y="128.4" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">646</text>
+  <rect x="578.0" y="195.9" width="15.8" height="128.1" rx="2.5" fill="#059669"/>
+  <rect x="596.2" y="191.3" width="15.8" height="132.7" rx="2.5" fill="#d97706"/>
+  <rect x="614.5" y="277.7" width="15.8" height="46.3" rx="2.5" fill="#dc2626"/>
+  <text x="595.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">1 MiB UL</text>
+  <text x="595.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=16</text>
+  <rect x="657.7" y="134.7" width="15.8" height="189.3" rx="2.5" fill="#2563eb"/>
+  <text x="665.6" y="129.7" text-anchor="middle" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700">641</text>
+  <rect x="676.0" y="193.1" width="15.8" height="130.9" rx="2.5" fill="#059669"/>
+  <rect x="694.2" y="172.0" width="15.8" height="152.0" rx="2.5" fill="#d97706"/>
+  <rect x="712.5" y="241.5" width="15.8" height="82.5" rx="2.5" fill="#dc2626"/>
+  <text x="693.0" y="339.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">1 MiB BiDir</text>
+  <text x="693.0" y="352.0" text-anchor="middle" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">c=16</text>
+  <text x="18" y="370" fill="#656d76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2">Self-hosted tnl &amp; OpenTunnel (~13 ms WAN RTT) vs Cloudflare Quick Tunnels via nearby edge (~7.6 ms RTT) · cloudflared 2026.11.2 · oha 1.16.0</text>
+</svg>

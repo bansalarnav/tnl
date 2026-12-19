@@ -2,6 +2,22 @@
 
 Expose a local HTTP service through your own public `tnld` server. The public endpoint uses HTTPS. Fully end to end encrypted.
 
+## Benchmarks
+
+Real-WAN comparison (3-rep median, 0 errors) against self-hosted OpenTunnel (`0.6.1`, ~13 ms WAN RTT, 743 Mbps raw TCP ceiling) and Cloudflare Quick Tunnels (`cloudflared 2026.11.2`, ~7.6 ms RTT to edge):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/charts/throughput-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="benchmarks/charts/throughput-light.svg" />
+  <img alt="Bulk payload throughput comparison: tnl vs OpenTunnel vs Cloudflare" src="benchmarks/charts/throughput-light.svg" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/charts/cpu-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="benchmarks/charts/cpu-light.svg" />
+  <img alt="Client CPU cost per 100 MiB comparison: tnl vs OpenTunnel vs Cloudflare" src="benchmarks/charts/cpu-light.svg" />
+</picture>
+
 ## Installation
 
 Install the latest release on Linux or macOS:
